@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Merch admin · demo (fictional data)</title>
+<style>
+  :root { --ink:#111; --paper:#f6f3ea; --card:#fffdf7; --accent:#0f7a5a; --muted:#6b6b6b; --line:#d8d3c4; --warn:#fff6d6; --warnink:#4a3d00; --bad:#9b1c1c; }
+  [data-theme="dark"] { --ink:#f2efe6; --paper:#121212; --card:#1b1b1b; --accent:#4fd1a5; --muted:#9a9a9a; --line:#2d2d2d; --warn:#2a2510; --warnink:#e8dca0; --bad:#ff8a8a; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.5 system-ui, -apple-system, sans-serif; background:var(--paper); color:var(--ink); }
+  header { display:flex; flex-wrap:wrap; gap:10px; justify-content:space-between; align-items:center; padding:14px 20px; border-bottom:1px solid var(--line); }
+  header b { letter-spacing:.06em; }
+  .note { background:var(--warn); color:var(--warnink); padding:10px 20px; font-size:13px; }
+  main { display:grid; grid-template-columns:1.2fr 1fr; gap:18px; padding:18px; max-width:1180px; margin:0 auto; }
+  section { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; min-width:0; }
+  h2 { font-size:16px; margin:0 0 12px; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { text-align:left; padding:7px 4px; border-bottom:1px solid var(--line); vertical-align:middle; }
+  th { font-weight:600; color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+  button { font:inherit; font-size:13px; padding:6px 10px; border-radius:9px; border:1px solid var(--ink); background:transparent; color:var(--ink); cursor:pointer; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  button:disabled { opacity:.35; cursor:not-allowed; }
+  input, select { font:inherit; font-size:13px; padding:6px 8px; border:1px solid var(--line); border-radius:9px; background:transparent; color:var(--ink); }
+  input.qty { width:70px; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .muted { color:var(--muted); font-size:13px; }
+  .pill { display:inline-block; padding:2px 9px; border-radius:99px; border:1px solid var(--line); font-size:12px; }
+  .pill.done { border-color:var(--accent); color:var(--accent); }
+  .pill.wait { color:var(--muted); }
+  .err { color:var(--bad); font-size:13px; min-height:18px; margin-top:8px; }
+  .log { font:12px/1.7 ui-monospace, Menlo, monospace; max-height:180px; overflow:auto; color:var(--muted); margin-top:8px; white-space:pre-wrap; }
+  .status li { margin:6px 0; }
+  .kpi { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-bottom:14px; }
+  .kpi div { border:1px solid var(--line); border-radius:12px; padding:10px; }
+  .kpi b { display:block; font-size:20px; }
+  .wide { grid-column:1/-1; }
+  @media (max-width:820px) { main { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <b>MERCH ADMIN · DEMO</b>
+  <div class="row">
+    <button id="reset" title="Повернути початкові дані демо">Скинути демо</button>
+    <button id="theme">Тема</button>
+  </div>
+</header>
+<div class="note">Демо з вигаданими даними: гурт «Demo Band», товари і замовлення вигадані. Немає реального API, платежів, ключів чи відправлень. ТТН імітуються локально.</div>
+
+<main>
+  <section class="wide">
+    <div class="kpi">
+      <div><span class="muted">Товарів</span><b id="kpiProducts">0</b></div>
+      <div><span class="muted">Одиниць на складі</span><b id="kpiStock">0</b></div>
+      <div><span class="muted">Замовлень у роботі</span><b id="kpiOpen">0</b></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Товари і залишки</h2>
+    <table>
+      <thead><tr><th>Товар</th><th>Ціна</th><th>Залишок</th><th>Зміна</th></tr></thead>
+      <tbody id="products"></tbody>
+    </table>
+    <div class="row" style="margin-top:12px">
+      <input id="newName" placeholder="Назва товару" maxlength="40">
+      <input id="newPrice" type="number" min="1" placeholder="Ціна, ₴" style="width:110px">
+      <input id="newStock" type="number" min="0" placeholder="Залишок" style="width:100px">
+      <button id="add">Додати товар</button>
+    </div>
+    <div class="err" id="prodErr"></div>
+    <p class="muted">Залишок не може стати від’ємним. Кожна зміна потрапляє в журнал, а видалити товар із залишком не можна.</p>
+  </section>
+
+  <section>
+    <h2>Замовлення</h2>
+    <div class="row" style="margin-bottom:10px">
+      <select id="filter">
+        <option value="all">Усі статуси</option>
+        <option value="нове">Нові</option>
+        <option value="оплачено">Оплачені</option>
+        <option value="відправлено">Відправлені</option>
+      </select>
+    </div>
+    <table>
+      <thead><tr><th>№</th><th>Клієнт</th><th>Сума</th><th>Статус</th><th></th></tr></thead>
+      <tbody id="orders"></tbody>
+    </table>
+    <p class="muted">Потік: нове → оплачено → відправлено. Створення ТТН тут лише імітується.</p>
+  </section>
+
+  <section>
+    <h2>Що вже є в продукті</h2>
+    <ul class="status" style="padding-left:18px;margin:0">
+      <li><span class="pill done">Готово</span> облік залишків, журнал рухів, заборона мінусу</li>
+      <li><span class="pill done">Готово</span> потік замовлень і статуси</li>
+      <li><span class="pill done">Готово</span> створення ТТН у Новій Пошті на сервері</li>
+      <li><span class="pill wait">На перевірці</span> iOS-застосунок 1.5.0 в App Store</li>
+      <li><span class="pill wait">Заплановано</span> права ролей для помічників</li>
+      <li><span class="pill wait">Заплановано</span> декларації приватності для App Store</li>
+    </ul>
+    <p class="muted">Ця демо показує лише інтерфейс адмінки, а не виробничу систему.</p>
+  </section>
+
+  <section class="wide">
+    <h2>Журнал дій (демо)</h2>
+    <div class="log" id="journal">— порожньо —</div>
+  </section>
+</main>
+
+<script>
+const SEED = {
+  products: [
+    { id:"p1", name:"Футболка «Demo Tour»", price:450, stock:12 },
+    { id:"p2", name:"Худі «Demo Night»", price:1200, stock:3 },
+    { id:"p3", name:"Значок «Logo»", price:80, stock:40 },
+  ],
+  orders: [
+    { no:"1001", client:"Олена К.", items:[["p1",2]], status:"нове" },
+    { no:"1002", client:"Андрій М.", items:[["p2",1],["p3",2]], status:"оплачено" },
+    { no:"1003", client:"Ігор С.", items:[["p3",1]], status:"відправлено", ttn:"DEMO-000001" },
+  ],
+  journal: []
+};
+const KEY = "merch-demo-v2";
+let S = load();
+let undo = [];
+
+function load() {
+  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.products) return s; } catch (e) {}
+  return JSON.parse(JSON.stringify(SEED));
+}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+function log(msg) {
+  S.journal.unshift(new Date().toLocaleTimeString("uk-UA") + "  " + msg);
+  S.journal = S.journal.slice(0, 50);
+}
+function esc(t) { return String(t).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function sumOf(o) { return o.items.reduce((s,[id,q]) => s + (S.products.find(p => p.id===id)?.price||0)*q, 0); }
+
+function snapshot() { undo.push(JSON.stringify(S)); if (undo.length > 30) undo.shift(); }
+
+function adjust(id, delta) {
+  const p = S.products.find(x => x.id===id);
+  const n = Number(document.getElementById("q-"+id).value);
+  const err = document.getElementById("prodErr");
+  if (!Number.isInteger(n) || n <= 0) { err.textContent = "Введіть ціле число більше нуля"; return; }
+  const next = p.stock + delta*n;
+  if (next < 0) { err.textContent = `«${p.name}»: залишок не може бути ${next}`; return; }
+  snapshot(); p.stock = next; err.textContent = "";
+  log(`${delta>0?"+":"−"}${n} · ${p.name} → ${p.stock}`);
+  commit();
+}
+
+function addProduct() {
+  const name = document.getElementById("newName").value.trim();
+  const price = Number(document.getElementById("newPrice").value);
+  const stock = Number(document.getElementById("newStock").value || 0);
+  const err = document.getElementById("prodErr");
+  if (!name) return err.textContent = "Вкажіть назву";
+  if (!Number.isInteger(price) || price <= 0) return err.textContent = "Ціна має бути більшою за нуль";
+  if (!Number.isInteger(stock) || stock < 0) return err.textContent = "Залишок не може бути від’ємним";
+  snapshot();
+  S.products.push({ id:"p"+Date.now(), name, price, stock });
+  log(`Новий товар: ${name}, ${price} ₴, залишок ${stock}`);
+  ["newName","newPrice","newStock"].forEach(i => document.getElementById(i).value = "");
+  err.textContent = ""; commit();
+}
+
+function removeProduct(id) {
+  const p = S.products.find(x => x.id===id);
+  const err = document.getElementById("prodErr");
+  if (p.stock > 0) { err.textContent = `Спочатку обнуліть залишок «${p.name}»`; return; }
+  snapshot(); S.products = S.products.filter(x => x.id!==id);
+  log(`Видалено: ${p.name}`); err.textContent = ""; commit();
+}
+
+function advance(no) {
+  const o = S.orders.find(x => x.no===no);
+  const err = document.getElementById("prodErr");
+  snapshot();
+  if (o.status === "нове") { o.status = "оплачено"; log(`Замовлення ${o.no}: оплачено`); }
+  else if (o.status === "оплачено") {
+    // перевірка залишків перед відправкою
+    for (const [id,q] of o.items) {
+      const p = S.products.find(x => x.id===id);
+      if (!p || p.stock < q) { undo.pop(); err.textContent = `Недостатньо на складі для замовлення ${o.no}`; return; }
+    }
+    for (const [id,q] of o.items) S.products.find(x => x.id===id).stock -= q;
+    o.ttn = "DEMO-" + String(Math.floor(100000 + Math.random()*900000));
+    o.status = "відправлено";
+    log(`Замовлення ${o.no}: списано зі складу, імітована ТТН ${o.ttn}`);
+  }
+  err.textContent = ""; commit();
+}
+
+function undoLast() {
+  if (!undo.length) return;
+  S = JSON.parse(undo.pop()); commit();
+}
+
+function commit() { save(); render(); }
+
+function render() {
+  const f = document.getElementById("filter").value;
+  document.getElementById("products").innerHTML = S.products.map(p => `
+    <tr><td>${esc(p.name)}</td><td>${p.price} ₴</td><td>${p.stock}</td>
+    <td class="row">
+      <input class="qty" id="q-${p.id}" type="number" value="1" min="1">
+      <button onclick="adjust('${p.id}',1)">+</button>
+      <button onclick="adjust('${p.id}',-1)">−</button>
+      <button onclick="removeProduct('${p.id}')" title="Видалити">✕</button>
+    </td></tr>`).join("") || `<tr><td colspan="4" class="muted">Товарів немає</td></tr>`;
+
+  const list = S.orders.filter(o => f==="all" || o.status===f);
+  document.getElementById("orders").innerHTML = list.map(o => `
+    <tr><td>${o.no}</td><td>${esc(o.client)}</td><td>${sumOf(o)} ₴</td>
+    <td><span class="pill ${o.status==="відправлено"?"done":"wait"}">${o.status}${o.ttn?" · "+o.ttn:""}</span></td>
+    <td><button class="primary" ${o.status==="відправлено"?"disabled":""} onclick="advance('${o.no}')">${o.status==="оплачено"?"Відправити (демо)":o.status==="нове"?"Оплачено":"—"}</button></td></tr>`).join("")
+    || `<tr><td colspan="5" class="muted">Немає замовлень</td></tr>`;
+
+  document.getElementById("kpiProducts").textContent = S.products.length;
+  document.getElementById("kpiStock").textContent = S.products.reduce((s,p)=>s+p.stock,0);
+  document.getElementById("kpiOpen").textContent = S.orders.filter(o => o.status!=="відправлено").length;
+  document.getElementById("journal").textContent = S.journal.length ? S.journal.join("\n") : "— порожньо —";
+  document.getElementById("reset").onclick = () => { if (confirm("Скинути демо до початкових даних?")) { S = JSON.parse(JSON.stringify(SEED)); undo = []; commit(); } };
+}
+
+document.getElementById("add").onclick = addProduct;
+document.getElementById("filter").onchange = render;
+document.getElementById("theme").onclick = () => {
+  const r = document.documentElement;
+  r.dataset.theme = r.dataset.theme === "dark" ? "light" : "dark";
+  localStorage.setItem("merch-demo-theme", r.dataset.theme);
+};
+const savedTheme = localStorage.getItem("merch-demo-theme");
+if (savedTheme) document.documentElement.dataset.theme = savedTheme;
+document.addEventListener("keydown", e => { if ((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==="z") { e.preventDefault(); undoLast(); } });
+render();
+</script>
+</body>
+</html>
