@@ -8,7 +8,7 @@ A static, clickable demo of the staff-side admin for a band merch shop: products
 
 ## Status of the real product
 - Done: stock rules and journal, order flow, Nova Poshta shipment creation on the server (migration applied on production).
-- In App Store review: the iOS staff app, version 1.5.0 (not released yet).
+- Released: hackeditem for iPhone, an invite-only app for the merch team.
 - Open: role permissions for assistant users, privacy declarations for App Store.
 
 This demo shows the UI idea only, not the production system.
